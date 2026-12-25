@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <title>Element Quest</title>
 <meta name="claude:search" content="Element Quest is a first-person 3D periodic table learning game for primary and secondary school students, set on a blocky voxel island. Players walk to element shrines, study each element card, then battle its blocky monster by answering quiz questions while casting element powers from their hands, winning elements 1 to 20 in order. A Lab lets players combine their elements into real compounds like water and salt. A blocky first-person adventure: easy and normal modes share fun facts each turn, while medium and hard modes use quiz battles.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -261,6 +262,31 @@ body.three[data-s=battle] .tools{max-height:44vh;overflow:auto}
 @keyframes pulse{50%{box-shadow:0 0 0 6px rgba(255,77,46,.4)}}
 .bob{animation:bob 2.6s ease-in-out infinite}
 .orb{transform-box:view-box;transform-origin:50% 50%;animation:spin linear infinite}
+#vid .rot{display:none;color:#ffd43b;font:800 15px Nunito,sans-serif;text-align:center}
+@media(max-width:900px),(max-height:520px){
+ header{flex-wrap:nowrap;overflow-x:auto;gap:6px;padding:5px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}header::-webkit-scrollbar{display:none}
+ .logo{font-size:18px;width:auto!important;flex:none}header>*{flex:none}
+ header .btn{min-height:34px;padding:3px 10px;font-size:13px;box-shadow:2px 2px 0 var(--edge)}header select{min-height:34px;font-size:13px}
+ .dev{font-size:11px;padding:2px 8px}.tag{padding:3px 8px;font-size:13px}}
+@media(pointer:coarse){
+ button,.btn,select,#gl{touch-action:manipulation}#gl{touch-action:none}
+ #hud,#hud *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+ .pname{display:none}
+ .dock{bottom:max(6px,env(safe-area-inset-bottom));width:auto;max-width:96vw}
+ .hotbar{padding:4px}.skb{gap:4px}.skb .sk{font-size:12px;padding:5px 8px;min-height:38px}
+ #joy{left:max(12px,env(safe-area-inset-left));bottom:190px;width:120px;height:120px}#joy i{left:32px;top:32px}
+ .tbtns{right:max(10px,env(safe-area-inset-right));bottom:190px;gap:8px}.tbtns .btn{min-height:54px;min-width:76px;font-size:16px;padding:6px 10px}
+ .prompt{top:auto;bottom:330px;font-size:15px;max-width:80vw}
+ .goal{font-size:13px;padding:4px 10px}
+ #vid{padding:6px}#vid canvas{width:min(98vw,calc((100dvh - 70px)*16/9))}}
+@media(pointer:coarse) and (orientation:portrait){#vid .rot{display:block}}
+@media(pointer:coarse) and (max-height:520px){
+ .dock{max-width:56vw}
+ #joy{bottom:max(12px,env(safe-area-inset-bottom));width:104px;height:104px}#joy i{left:24px;top:24px}
+ .tbtns{bottom:max(12px,env(safe-area-inset-bottom));grid-template-columns:auto auto}.tbtns .btn{min-height:46px;min-width:64px;font-size:14px}
+ .prompt{bottom:auto;top:58%;font-size:13px;padding:6px 12px}
+ .fhud{width:min(520px,56vw);gap:8px}.fhud *{font-size:12px}
+ .goal{font-size:12px;padding:3px 10px;max-width:50vw}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(max-width:860px){.battle,.labg,.hero{grid-template-columns:minmax(0,1fr)}.recap .head,.big{grid-template-columns:minmax(0,1fr)}}
 </style>
@@ -277,7 +303,7 @@ body.three[data-s=battle] .tools{max-height:44vh;overflow:auto}
   <button class="btn hot prompt" id="prompt" data-act="wact" hidden></button>
   <div class="dock"><div class="skb" id="skb"></div><div class="pname" id="powname"></div><div class="hotbar" id="bar"></div></div>
   <div class="help" id="help"><b>How to play</b><br>Click the world to look with your mouse (Esc frees the mouse). Walk with W A S D or the arrow keys, Shift to run, Space to jump. Click to cast your element power. Follow the red light beam: walk up to a monster to start a fight, aim at it and keep moving to dodge. You can equip one element at a time, and it gives you 4 moves: click, Q, R and F. Type an element number (like 2 then 4 for element 24), or use Z and X, the mouse wheel or tap the bar to change element, M opens the table, L opens the Lab, B opens the Forge, V uses your weapon.</div>
-  <div class="touch"><div id="joy"><i></i></div><div class="tbtns"><button class="btn hot" data-act="wcast">Cast</button><button class="btn" data-act="wjump">Jump</button></div></div>
+  <div class="touch"><div id="joy"><i></i></div><div class="tbtns"><button class="btn hot" data-act="wcast">Cast</button><button class="btn" data-act="wjump">Jump</button><button class="btn" data-act="wweap" id="tweap" hidden>⚔️</button></div></div>
 </div>
 <div id="pops"></div>
 <div id="flash"></div><div id="cfade"></div>
@@ -559,7 +585,16 @@ const cfg=n=>{const r=[];for(const c of [2,8,8,8]){if(n<=0)break;const t=Math.mi
 
 // sound
 let AC;
-function beep(f,d=.12,t="sine",v=.08){if(!S.sound)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=t;o.frequency.value=f;g.gain.setValueAtTime(v,AC.currentTime);g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
+// phones only allow sound after a tap, so unlock audio (and speech) on the first touch/click/key
+const SILENT="data:audio/wav;base64,UklGRvQHAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YdAHAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==";let audioOK=false,silEl=null;
+function unlockAudio(){if(S&&S.sound===false)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=="running")AC.resume();const b=AC.createBuffer(1,1,22050),src=AC.createBufferSource();src.buffer=b;src.connect(AC.destination);src.start(0)}catch(e){}
+ try{if(navigator.audioSession)navigator.audioSession.type="playback"}catch(e){}
+ // iPhone: a silent looping media element lets game sounds play even when the ring/silent switch is on silent
+ try{if(!silEl){silEl=document.createElement("audio");silEl.setAttribute("playsinline","");silEl.setAttribute("x-webkit-airplay","deny");silEl.loop=true;silEl.src=SILENT;silEl.preload="auto"}if(silEl.paused)silEl.play().catch(()=>{})}catch(e){}
+ if(!audioOK){audioOK=true;try{const T2=window.speechSynthesis;if(T2){const u=new SpeechSynthesisUtterance(" ");u.volume=0;T2.speak(u);T2.getVoices()}}catch(e){}}}
+["pointerdown","touchend","keydown","click"].forEach(ev=>addEventListener(ev,unlockAudio,{capture:true,passive:true}));
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&AC&&AC.state!=="running"&&S.sound!==false)AC.resume()});
+function beep(f,d=.12,t="sine",v=.08){if(!S.sound)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume();const o=AC.createOscillator(),g=AC.createGain();o.type=t;o.frequency.value=f;g.gain.setValueAtTime(v,AC.currentTime);g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
 const sfx={ok:()=>{beep(660);setTimeout(()=>beep(880),90)},bad:()=>beep(170,.28,"square",.05),win:()=>[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.18),i*120)),zap:()=>beep(520,.15,"triangle")};
 
 // drawings
@@ -999,7 +1034,7 @@ const W=(()=>{
   else if(w.k==="gauntlet"){wBox(g,.16,.16,.22,0,0,-.05,c);wBox(g,.05,.05,.06,-.05,.06,-.18,"#dd3333",1);wBox(g,.05,.05,.06,.05,.06,-.18,"#3333dd",1)}
   g.position.set(.02,.1,-.22);g.rotation.set(-.7,0,-.3);if(w.k==="gun"){g.rotation.set(0,0,0);g.position.set(0,.02,-.15)}if(w.k==="shield"){g.position.set(-.05,0,-.15);g.rotation.set(0,.3,0)}
   g.scale.setScalar(.7);g.userData.r0=g.rotation.clone();arms[1].a.add(g);wG=g}
- api.wpn=()=>{buildWpn();renderBar();if(fight)renderSkb()};
+ api.wpn=()=>{buildWpn();renderBar();if(fight)renderSkb();const tb=$("tweap");if(tb){const w=wpOn();tb.hidden=!w;if(w)tb.textContent=w.ic+" "+(w.k==="nuke"?"Bomb":"Weapon")}};
  function wTick(dt){if(!wG)return;const r0=wG.userData.r0;if(wSw>0){wSw=Math.max(0,wSw-dt);const k=Math.sin((1-wSw/.35)*Math.PI);wG.rotation.x=r0.x-k*1.4;wG.rotation.z=r0.z+k*.3}else{wG.rotation.x=r0.x;wG.rotation.z=r0.z}if(wG.userData.fuse)wG.userData.fuse.visible=Math.random()<.7;if(wG.userData.orb)wG.userData.orb.rotation.y+=dt*3}
  const WRANGED={gun:1,bow:1,bomb:1};
  function nukeFx(f){const g=f.g,p=new T.Vector3(g.position.x,g.position.y,g.position.z),R=()=>Math.random()-.5;
@@ -1744,7 +1779,7 @@ function rxFrame(now){const v=vid;if(!v||!v.rx)return;const dt=Math.min(.05,(now
  const mn=7.5;g.fillStyle="rgba(255,255,255,.2)";g.fillRect(0,H-4,W,4);g.fillStyle="#ff4d2e";g.fillRect(0,H-4,W*Math.min(1,T/Math.max(mn,v.cap+.5)),4);
  if((T>=mn&&(v.spDone||T>v.cap+1))||T>16)return endVid();v.raf=requestAnimationFrame(rxFrame)}
 
-function playVid(e,done){if(vid)endVid();const ov=document.createElement("div");ov.id="vid";ov.innerHTML=`<canvas width="960" height="540"></canvas><div class="row"><button class="btn" data-act="vskip">Skip ▶</button></div>`;document.body.append(ov);
+function playVid(e,done){if(vid)endVid();const ov=document.createElement("div");ov.id="vid";ov.innerHTML=`<canvas width="960" height="540"></canvas><div class="rot">📱↻ Turn your phone sideways for a bigger video</div><div class="row"><button class="btn" data-act="vskip">Skip ▶</button></div>`;document.body.append(ov);
  const cv=ov.querySelector("canvas"),g=cv.getContext("2d");vid={e,ov,g,t:0,last:performance.now(),done,ic:iconOf(e),parts:Array.from({length:40},()=>({x:Math.random()*960,y:Math.random()*540,vx:(Math.random()-.5)*160,vy:(Math.random()-.5)*160})),beat:-1};
  const st=e.state==="Unknown"?`Only a few atoms of ${e.name} have ever been made, and they fall apart in a flash. Nobody knows if it is a solid, liquid or gas!`:e.state==="Solid"?`At room temperature, ${e.name} is a solid. Its atoms are packed tight, so they can only jiggle on the spot.`:e.state==="Liquid"?`At room temperature, ${e.name} is a liquid. Its atoms slide past each other, so it flows and takes the shape of its container.`:`At room temperature, ${e.name} is a gas. Its atoms zoom around far apart and fill any space they are in.`;
  vid.say=[`Let's look inside an atom of ${e.name}. It has ${e.n} proton${e.n>1?"s":""} in the middle, and ${e.n} electron${e.n>1?"s":""} whizzing round in shells of ${e.sh.join(", ")}. Protons have a positive charge, and electrons have a negative charge, so they balance each other out.`,st,`How do we use ${e.name}? We use it for ${e.use}.`,`Here's a fun fact. ${e.fact} Well done${S.name?", "+S.name:""}! You collected ${e.name}!`];
@@ -1808,6 +1843,7 @@ function drawIcon(g,ic,x,y,T,c){g.save();g.translate(x,y);g.lineWidth=6;g.stroke
  g.restore()}
 // narrator: reads the element description out loud after a win (browser speech; text always stays on screen)
 const TTS=window.speechSynthesis;let ttsV=null;
+if(TTS){try{const sp=TTS.speak.bind(TTS);TTS.speak=u=>{try{if(TTS.paused)TTS.resume()}catch(e){}sp(u)};TTS.addEventListener&&TTS.addEventListener("voiceschanged",()=>{ttsV=null;try{ttsVoice()}catch(e){}})}catch(e){}}
 function ttsVoice(){if(!TTS)return null;const v=TTS.getVoices();return ttsV=v.find(x=>/en[-_]GB/i.test(x.lang)&&/female|libby|sonia|google uk/i.test(x.name))||v.find(x=>/^en[-_](US|GB)/i.test(x.lang))||v.find(x=>/^en/i.test(x.lang))||null}
 if(TTS&&TTS.addEventListener)TTS.addEventListener("voiceschanged",ttsVoice);
 function stopTalk(){if(TTS)TTS.cancel();const t=document.querySelector(".talk");if(t){t.classList.remove("on");t.querySelectorAll("li").forEach(x=>x.classList.remove("now"));const b=t.querySelector(".spk");if(b)b.textContent="🔊 Read it to me"}}
@@ -1960,7 +1996,7 @@ document.addEventListener("click",ev=>{const b=ev.target.closest("[data-act]");i
   case "clr":L={};renderBench();$("res").innerHTML="";break;
   case "mix":mix();break;
   case "peek":{const r=RF[v];const s=document.createElement("span");s.className="how";s.textContent=how(r);b.replaceWith(s);break}
-  case "snd":S.sound=!S.sound;if(!S.sound)stopTalk();save();updTop();break
+  case "snd":S.sound=!S.sound;if(!S.sound){stopTalk();if(silEl)silEl.pause()}else{unlockAudio();beep(660,.12,"triangle",.06)}save();updTop();break
   case "fs":toggleFS();break}});
 function fsEl(){return document.fullscreenElement||document.webkitFullscreenElement}
 function toggleFS(){const d=document.documentElement;
