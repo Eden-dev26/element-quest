@@ -585,16 +585,21 @@ const cfg=n=>{const r=[];for(const c of [2,8,8,8]){if(n<=0)break;const t=Math.mi
 
 // sound
 let AC;
-// phones only allow sound after a tap, so unlock audio (and speech) on the first touch/click/key
+// phones only allow sound after a real tap. The START of a touch (pointerdown) does not count; touchend/click do.
+// So the unlock below only runs on a real tap, and runs again on every tap until sound is really running.
 const SILENT="data:audio/wav;base64,UklGRvQHAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YdAHAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==";let audioOK=false,silEl=null;
-function unlockAudio(){if(S&&S.sound===false)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=="running")AC.resume();const b=AC.createBuffer(1,1,22050),src=AC.createBufferSource();src.buffer=b;src.connect(AC.destination);src.start(0)}catch(e){}
- try{if(navigator.audioSession)navigator.audioSession.type="playback"}catch(e){}
+let MG=null;const phoneAud=matchMedia("(pointer:coarse)").matches;
+function audOut(){if(!MG){MG=AC.createGain();MG.gain.value=phoneAud?3.5:1;const c=AC.createDynamicsCompressor();c.threshold.value=-12;c.knee.value=8;c.ratio.value=6;MG.connect(c);c.connect(AC.destination)}return MG}
+function realTap(ev){if(navigator.userActivation)return navigator.userActivation.isActive;return!(ev&&ev.type==="pointerdown"&&ev.pointerType&&ev.pointerType!=="mouse")}
+function unlockAudio(ev){if(S&&S.sound===false)return;if(!realTap(ev))return;
+ try{if(navigator.audioSession&&navigator.audioSession.type!=="playback")navigator.audioSession.type="playback"}catch(e){}
+ try{if(AC&&AC.state==="closed"){AC=null;MG=null}AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=="running"){const p=AC.resume();if(p&&p.catch)p.catch(()=>{})}const b=AC.createBuffer(1,1,22050),src=AC.createBufferSource();src.buffer=b;src.connect(AC.destination);src.start(0)}catch(e){}
  // iPhone: a silent looping media element lets game sounds play even when the ring/silent switch is on silent
  try{if(!silEl){silEl=document.createElement("audio");silEl.setAttribute("playsinline","");silEl.setAttribute("x-webkit-airplay","deny");silEl.loop=true;silEl.src=SILENT;silEl.preload="auto"}if(silEl.paused)silEl.play().catch(()=>{})}catch(e){}
  if(!audioOK){audioOK=true;try{const T2=window.speechSynthesis;if(T2){const u=new SpeechSynthesisUtterance(" ");u.volume=0;T2.speak(u);T2.getVoices()}}catch(e){}}}
-["pointerdown","touchend","keydown","click"].forEach(ev=>addEventListener(ev,unlockAudio,{capture:true,passive:true}));
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&AC&&AC.state!=="running"&&S.sound!==false)AC.resume()});
-function beep(f,d=.12,t="sine",v=.08){if(!S.sound)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume();const o=AC.createOscillator(),g=AC.createGain();o.type=t;o.frequency.value=f;g.gain.setValueAtTime(v,AC.currentTime);g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
+["pointerdown","pointerup","touchend","mousedown","keydown","click"].forEach(ev=>addEventListener(ev,unlockAudio,{capture:true,passive:true}));
+const reAud=()=>{if(!document.hidden&&AC&&AC.state!=="running"&&AC.state!=="closed"&&S.sound!==false){const p=AC.resume();if(p&&p.catch)p.catch(()=>{})}};document.addEventListener("visibilitychange",reAud);addEventListener("pageshow",reAud);addEventListener("focus",reAud);
+function beep(f,d=.12,t="sine",v=.08){if(!S.sound)return;try{if(!AC||AC.state==="closed"){if(navigator.userActivation&&!navigator.userActivation.hasBeenActive)return;AC=new(window.AudioContext||window.webkitAudioContext)();MG=null}if(AC.state!=="running"){const p=AC.resume();if(p&&p.catch)p.catch(()=>{})}const o=AC.createOscillator(),g=AC.createGain();o.type=t;o.frequency.value=f;g.gain.setValueAtTime(v,AC.currentTime);g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.connect(g).connect(audOut());o.start();o.stop(AC.currentTime+d)}catch(e){}}
 const sfx={ok:()=>{beep(660);setTimeout(()=>beep(880),90)},bad:()=>beep(170,.28,"square",.05),win:()=>[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.18),i*120)),zap:()=>beep(520,.15,"triangle")};
 
 // drawings
@@ -832,8 +837,10 @@ const W=(()=>{
   const ok=n>=1&&n<=S.owned;tip.textContent=ok?`Element ${n}: ${E[n-1].name}`:`Element ${t}... not won yet`;tip.hidden=false;if(ok)api.sel(n);
   nT=setTimeout(()=>{nbuf="";tip.hidden=true},1100)}
  api.sel=n=>{if(!has(n))return;const ch=sel!==n;sel=n;paintHands();renderBar();if(ch)selFx(n);if(fight)renderSkb();const o=$("bar").querySelector(".slot.on");if(o)o.scrollIntoView({block:"nearest",inline:"center"})};
- const cyc=d=>{if(!S.owned)return;let n=(sel||S.owned)+d;if(n<1)n=S.owned;if(n>S.owned)n=1;api.sel(n)};
- cv.addEventListener("wheel",e=>{if(cur!=="world")return;e.preventDefault();cyc(e.deltaY>0?1:-1)},{passive:false});
+ // switching elements without typing a number: one step at a time, never faster than ~3 per second
+ let cycT=0,wAcc=0,wLast=0;
+ const cyc=(d,force)=>{if(!S.owned)return;const now=performance.now();if(!force&&now-cycT<320)return;cycT=now;let n=(sel||S.owned)+d;if(n<1)n=S.owned;if(n>S.owned)n=1;api.sel(n)};
+ cv.addEventListener("wheel",e=>{if(cur!=="world")return;e.preventDefault();const now=performance.now();if(now-wLast>400)wAcc=0;wLast=now;wAcc+=e.deltaMode===1?e.deltaY*40:e.deltaY;if(Math.abs(wAcc)>=100){const d=wAcc>0?1:-1;wAcc=0;cyc(d)}},{passive:false});
 
  // bolts and particles
  const bolts=[],parts=[];
@@ -887,7 +894,7 @@ const W=(()=>{
  addEventListener("keydown",e=>{if(cur!=="world"||e.target.tagName==="SELECT")return;K[e.code]=true;
   if(e.code==="Space"||e.code.startsWith("Arrow"))e.preventDefault();
   if(e.code==="KeyE")api.act();if(fight){const mi={KeyQ:1,KeyR:2,KeyF:3}[e.code];if(mi)api.move(mi)}if(e.code==="KeyM"){stopLock();renderMap();show("map")}if(e.code==="KeyL"){stopLock();renderLab();show("lab")}if(e.code==="KeyB"){stopLock();renderForge();show("forge")}if(e.code==="KeyV")api.weapon();
-  const d=/^(?:Digit|Numpad)(\d)$/.exec(e.code);if(d)numKey(d[1]);if(e.code==="BracketLeft"||e.code==="KeyZ")cyc(-1);if(e.code==="BracketRight"||e.code==="KeyX")cyc(1)});
+  const d=/^(?:Digit|Numpad)(\d)$/.exec(e.code);if(d)numKey(d[1]);if(!e.repeat){if(e.code==="BracketLeft"||e.code==="KeyZ")cyc(-1,1);if(e.code==="BracketRight"||e.code==="KeyX")cyc(1,1)}else{if(e.code==="BracketLeft"||e.code==="KeyZ")cyc(-1);if(e.code==="BracketRight"||e.code==="KeyX")cyc(1)}});
  addEventListener("keyup",e=>{K[e.code]=false});
  addEventListener("blur",()=>{for(const k in K)K[k]=false});
  function stopLock(){if(document.pointerLockElement&&document.exitPointerLock)document.exitPointerLock()}
